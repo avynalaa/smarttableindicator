@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Smart Table Dev</string>
+    <string name="app_logo">Logo Aplikasi</string>
+    <string name="action_settings">Pengaturan</string>
+    <string name="next">Berikut</string>
+    <string name="previous">Sebelum</string>
+    <string name="table_number">Meja %1$d</string>
+    <string name="table_icon_desc">Ikon status meja</string>
+    <string name="table_1">Meja 1</string>
+    <string name="header_title">Dasbor Smart Table</string>
+    <string name="profile_picture">Foto Profil</string>
+
+    <!-- Navigation Menu -->
+    <string name="menu_dashboard">Dasbor</string>
+    <string name="menu_statistics">Statistik</string>
+    <string name="menu_help">Bantuan</string>
+    <string name="menu_settings">Pengaturan</string>
+    <string name="menu_logout">Keluar</string>
+    <string name="staff_name">Nama Staf</string>
+    <string name="navigation_drawer_open">Buka laci navigasi</string>
+    <string name="navigation_drawer_close">Tutup laci navigasi</string>
+
+    <!-- Login -->
+    <string name="login_title">Masuk Staf</string>
+    <string name="login_staff_id_hint">ID Staf</string>
+    <string name="login_password_hint">Kata Sandi</string>
+    <string name="login_button_text">Masuk</string>
+    <string name="processing">Memproses...</string>
+    <string name="login_success">Login berhasil! Selamat datang, %1$s</string>
+    <string name="login_error_incorrect">Username atau password Anda salah!</string>
+    <string name="login_error_system">Terjadi kesalahan sistem. Silakan coba lagi.</string>
+    <string name="login_to_set_profile">Silakan login untuk mengatur foto profil.</string>
+
+    <!-- Welcome Messages -->
+    <string name="salutation">Selamat Datang</string>
+    <string name="welcome_staff">%1$s, %2$s</string>
+    <string name="welcome_message">Selamat Datang, %s</string>
+
+    <!-- Settings -->
+    <string name="title_activity_settings">Pengaturan</string>
+    <string name="app_settings">Pengaturan Aplikasi</string>
+    <string name="app_theme">Tema Aplikasi</string>
+    <string name="light_mode">Mode Terang</string>
+    <string name="dark_mode">Mode Gelap</string>
+    <string name="follow_system_default">Ikuti Sistem (Bawaan)</string>
+    <string name="language_selection">Bahasa Aplikasi</string>
+    <string name="english">Inggris</string>
+    <string name="indonesian">Indonesia</string>
+
+    <!-- Firebase -->
+    <string name="firebase_project_id">ID Proyek Firebase:</string>
+    <string name="test_firebase_connection">Uji Koneksi Firebase</string>
+    <string name="firebase_test_success">Pengujian Firebase berhasil!</string>
+    <string name="firebase_test_failed">Pengujian Firebase gagal.</string>
+    <string name="firebase_test_success_toast">Tes Firebase berhasil!</string>
+    <string name="firebase_value_mismatch">Tes Firebase: Nilai tidak cocok.</string>
+    <string name="firebase_read_cancelled">Tes Firebase: Pembacaan dibatalkan.</string>
+    <string name="firebase_write_error">Tes Firebase: Gagal menulis.</string>
+    <string name="firebase_operation_error">Kesalahan operasi Firebase.</string>
+    <string name="firebase_not_configured">Tidak dikonfigurasi atau tidak tersedia</string>
+    <string name="firebase_not_initialized">Firebase tidak diinisialisasi dengan benar.</string>
+    <string name="testing_connection">Menguji koneksi...</string>
+
+    <!-- Statistics -->
+    <string name="system_performance">Kinerja Sistem</string>
+    <string name="excellent">Sempurna</string>
+    <string name="good">Baik</string>
+    <string name="poor">Buruk</string>
+    <string name="ms">ms</string>
+    <string name="current">Saat Ini</string>
+    <string name="average">Rata-rata</string>
+    <string name="peak">Puncak</string>
+    <string name="connection_status">Status Koneksi</string>
+    <string name="wifi_network">Jaringan WiFi</string>
+    <string name="connected">Terhubung</string>
+    <string name="disconnected">Terputus</string>
+    <string name="udp_bridge">UDP Bridge</string>
+    <string name="active">Aktif</string>
+    <string name="inactive">Tidak Aktif</string>
+    <string name="firebase_sync">Sinkronisasi Firebase</string>
+    <string name="synced">Tersinkronisasi</string>
+    <string name="syncing">Menyinkronkan</string>
+    <string name="recent_activity">Aktivitas Terkini</string>
+    <string name="no_recent_activity">Tidak ada aktivitas terkini</string>
+    <string name="last_updated">Terakhir diperbarui: %s</string>
+    <string name="reset_stats">Reset Statistik</string>
+
+    <!-- Help -->
+    <string name="help_title">Tentang Smart Table Indicator</string>
+    <string name="help_description">Aplikasi ini merupakan bagian dari proyek skripsi yang dirancang untuk memantau dan mengelola status meja di lingkungan restoran self-serve menggunakan indikator berbasis ESP32 dan Firebase.</string>
+    <string name="developed_by">Dikembangkan oleh:</string>
+    <string name="developer_name">Vanya Alzenaya Agam</string>
+    <string name="thesis_title">Judul Skripsi:</string>
+    <string name="thesis_title_long">Rancang Bangun Smart Table Status Indicator Berbasis ESP32 untuk Efisiensi Manajemen Meja pada Restoran Self-Serve</string>
+    <string name="app_version">Versi Aplikasi:</string>
+    <string name="app_version_value">1.0.0 (Prototype)</string>
+    <string name="copyright_notice">© 2025 Vanya Alzenaya Agam. Universitas Gunadarma.</string>
+
+    <!-- Network Status -->
+    <string name="network_available">Koneksi internet tersedia</string>
+    <string name="network_lost">Koneksi internet terputus</string>
+    <string name="using_network">Menggunakan %s</string>
+
+    <!-- Profile Picture -->
+    <string name="profile_save_error">Error: Pengguna tidak teridentifikasi. Tidak dapat menyimpan foto profil.</string>
+    <string name="permission_error">Gagal mengamankan izin untuk gambar yang dipilih.</string>
+    <string name="image_error">Terjadi kesalahan tak terduga dengan gambar.</string>
+
+    <!-- Navigation Placeholders -->
+    <string name="dashboard_selected">Dashboard dipilih</string>
+    <string name="statistics_placeholder">Statistik (placeholder)</string>
+    <string name="help_selected">Bantuan dipilih</string>
+
+    <!-- Notifications -->
+    <string name="notification_table_dirty_title">Peringatan Meja!</string>
+    <string name="notification_table_dirty_body">Meja %1$d perlu dibersihkan!</string>
+    <string name="foreground_notification_title">Smart Table Indicator</string>
+    <string name="foreground_notification_text">Memantau status meja...</string>
+
+    <!-- General -->
+    <string name="loading">Memuat...</string>
+    <string name="confirm_logout">Apakah Anda yakin ingin keluar?</string>
+    <string name="yes">Ya</string>
+    <string name="cancel">Batal</string>
+    <string name="version_na">T/A</string>
+
+    <!-- Non-translatable -->
+    <string name="default_notification_channel_id" translatable="false">table_status_default_channel</string>
+</resources>

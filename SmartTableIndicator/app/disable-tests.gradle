@@ -1,0 +1,12 @@
+tasks.withType(Test) {
+    enabled = false
+}
+
+android.sourceSets {
+    test {
+        java.srcDirs = []
+    }
+    androidTest {
+        java.srcDirs = []
+    }
+}

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    
+    <color name="md_theme_primary">#3236a8</color>
+    <color name="md_theme_onPrimary">#FFFFFF</color>
+    <color name="md_theme_primaryContainer">#1e2470</color>
+    <color name="md_theme_onPrimaryContainer">#E3E3FF</color>
+
+    <color name="md_theme_secondary">#B0B0B0</color>
+    <color name="md_theme_onSecondary">#2A2A2A</color>
+    <color name="md_theme_secondaryContainer">#3A3A3A</color>
+    <color name="md_theme_onSecondaryContainer">#E0E0E0</color>
+
+    <color name="md_theme_tertiary">#3236a8</color>
+    <color name="md_theme_onTertiary">#FFFFFF</color>
+    <color name="md_theme_tertiaryContainer">#1e2470</color>
+    <color name="md_theme_onTertiaryContainer">#E3E3FF</color>
+
+    <color name="md_theme_error">#F2B8B5</color>
+    <color name="md_theme_onError">#601410</color>
+    <color name="md_theme_errorContainer">#8C1D18</color>
+    <color name="md_theme_onErrorContainer">#F9DEDC</color>
+
+    <color name="md_theme_background">#000000</color>
+    <color name="md_theme_onBackground">#FFFFFF</color>
+    <color name="md_theme_surface">#000000</color>
+    <color name="md_theme_onSurface">#FFFFFF</color>
+    <color name="md_theme_surfaceVariant">#1A1A1A</color>
+    <color name="md_theme_onSurfaceVariant">#B0B0B0</color>
+    <color name="md_theme_outline">#6A6A6A</color>
+    <color name="md_theme_inverseOnSurface">#000000</color>
+    <color name="md_theme_inverseSurface">#FFFFFF</color>
+    <color name="md_theme_inversePrimary">#6666FF</color>
+    <color name="md_theme_shadow">#000000</color>
+    <color name="md_theme_surfaceTint">#3236a8</color>
+    <color name="md_theme_outlineVariant">#3A3A3A</color>
+    <color name="md_theme_scrim">#000000</color>
+
+    <color name="table_available">#757575</color> 
+    <color name="table_occupied">#66BB6A</color>  
+    <color name="table_dirty">#EF5350</color>     
+    <color name="table_unknown">#757575</color>   
+        
+    <color name="table_occupied_on">#81C784</color> 
+    <color name="table_occupied_off">#66BB6A</color> 
+    <color name="table_dirty_on">#FF5722</color>    
+    <color name="table_dirty_off">#EF5350</color>   
+        
+    <color name="ic_launcher_background">#4d4848</color> 
+        
+    <color name="splash_background_light">#FFFFFF</color>
+    <color name="splash_background_dark">#4d4848</color>
+
+    <!-- Added for badge backgrounds and dark theme support -->
+    <color name="success_green">#4CAF50</color>
+    <color name="success_green_bg">#1A4CAF50</color>
+    <color name="warning_orange">#FF9800</color>
+    <color name="warning_orange_bg">#1AFF9800</color>
+    <color name="error_red">#F44336</color>
+    <color name="error_red_bg">#1AF44336</color>
+</resources>

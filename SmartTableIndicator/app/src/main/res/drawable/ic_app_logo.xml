@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="80dp"
+    android:height="80dp"
+    android:viewportWidth="80"
+    android:viewportHeight="80">
+    
+    <!-- Background circle -->
+    <path
+        android:fillColor="@color/primary"
+        android:pathData="M40,4 A36,36 0 1,1 40,76 A36,36 0 1,1 40,4 Z"/>
+    
+    <!-- Table surface -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M20,35 L60,35 L60,41 L20,41 Z"/>
+    
+    <!-- Table legs -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,41 L27,41 L27,53 L24,53 Z"/>
+    
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M53,41 L56,41 L56,53 L53,53 Z"/>
+    
+    <!-- Bell on top -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M40,20c-2.5,0 -4.5,2 -4.5,4.5v3c0,1.2 -1,2.2 -2.2,2.2h-0.8v1.5h15v-1.5h-0.8c-1.2,0 -2.2,-1 -2.2,-2.2v-3c0,-2.5 -2,-4.5 -4.5,-4.5z"/>
+    
+    <!-- Bell button -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M40,18.8 A1.2,1.2 0 1,1 40,21.2 A1.2,1.2 0 1,1 40,18.8 Z"/>
+</vector>
