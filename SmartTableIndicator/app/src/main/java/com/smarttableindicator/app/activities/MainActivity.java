@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.UriPermission;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
@@ -24,6 +25,9 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import android.Manifest;
 import com.google.android.material.navigation.NavigationView;
 import com.google.firebase.messaging.FirebaseMessaging;
 
@@ -45,6 +49,10 @@ import com.smarttableindicator.app.data.managers.FirebaseTableManager;
 import android.os.Build;
 import com.smarttableindicator.app.services.notification.TableMonitoringService;
 import com.smarttableindicator.app.services.network.UdpBridgeService;
+
+import android.provider.Settings;
+import android.net.Uri;
+import android.os.PowerManager;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -84,6 +92,16 @@ public class MainActivity extends AppCompatActivity {
             // Fallback: finish activity if layout can't be loaded
             finish();
             return;
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (!pm.isIgnoringBatteryOptimizations(getPackageName())) {
+                Intent intent = new Intent();
+                intent.setAction(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                intent.setData(Uri.parse("package:" + getPackageName()));
+                startActivity(intent);
+            }
         }
 
         Toolbar toolbar = findViewById(R.id.toolbar);
@@ -252,7 +270,7 @@ public class MainActivity extends AppCompatActivity {
         } else {
             startService(udpServiceIntent);
         }
-        
+
         Log.d(TAG, "onCreate: Lifecycle END");
 
         FirebaseMessaging.getInstance().getToken()
@@ -262,14 +280,14 @@ public class MainActivity extends AppCompatActivity {
                         return;
                     }
                     String token = task.getResult();
-        // Start monitoring service for background notifications
-        Intent serviceIntent = new Intent(this, TableMonitoringService.class);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(serviceIntent);
-        } else {
-            startService(serviceIntent);
-        }
-        Log.d(TAG, "Started TableMonitoringService");
+                    // Start monitoring service for background notifications
+                    Intent serviceIntent = new Intent(this, TableMonitoringService.class);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        startForegroundService(serviceIntent);
+                    } else {
+                        startService(serviceIntent);
+                    }
+                    Log.d(TAG, "Started TableMonitoringService");
                     Log.d("MyFCMToken", "Current FCM Token: " + token);
                 });
     }
@@ -323,18 +341,19 @@ public class MainActivity extends AppCompatActivity {
 
     private void setupNetworkMonitoring() {
         Log.d(TAG, "Setting up network monitoring");
-        
+
         networkManager = new NetworkManager(this);
         isNetworkAvailable = networkManager.isNetworkAvailable();
-        
+
         networkManager.startNetworkMonitoring(new NetworkManager.NetworkStateListener() {
             @Override
-            public void onNetworkAvailable() {
-                Log.d(TAG, "Network became available");
+            public void onNetworkAvailable(String networkType) {
+                Log.d(TAG, "Network became available. Type: " + networkType);
                 isNetworkAvailable = true;
-                // Use WeakReference to avoid memory leaks
+                // Making sure we're not crashing on a closed activity
                 if (!isFinishing() && !isDestroyed()) {
                     runOnUiThread(() -> {
+                        // Double check inside UI thread
                         if (!isFinishing() && !isDestroyed()) {
                             showToast(getString(R.string.network_available), Toast.LENGTH_SHORT);
                             if (firebaseTableManager == null) {
@@ -347,7 +366,7 @@ public class MainActivity extends AppCompatActivity {
                     });
                 }
             }
-            
+
             @Override
             public void onNetworkLost() {
                 Log.d(TAG, "Network lost");
@@ -363,27 +382,14 @@ public class MainActivity extends AppCompatActivity {
                     });
                 }
             }
-            
-            @Override
-            public void onNetworkCapabilitiesChanged(boolean isWifi, boolean isCellular) {
-                Log.d(TAG, "Network capabilities changed - WiFi: " + isWifi + ", Cellular: " + isCellular);
-                String networkType = isWifi ? "WiFi" : (isCellular ? "Data Seluler" : "Tidak diketahui");
-                if (!isFinishing() && !isDestroyed()) {
-                    runOnUiThread(() -> {
-                        if (!isFinishing() && !isDestroyed()) {
-                            showToast(getString(R.string.using_network, networkType), Toast.LENGTH_SHORT);
-                        }
-                    });
-                }
-            }
         });
-        
+
         Log.d(TAG, "Network monitoring setup complete. Initial status: " + isNetworkAvailable);
     }
 
     private void setupFirebaseTableListener() {
         Log.d(TAG, "setupFirebaseTableListener: Initializing FirebaseTableManager");
-        
+
         if (firebaseTableManager == null) {
             firebaseTableManager = new FirebaseTableManager(this, tableList);
             firebaseTableManager.setCallback(new FirebaseTableManager.TableUpdateCallback() {
@@ -423,7 +429,7 @@ public class MainActivity extends AppCompatActivity {
                 }
             });
         }
-        
+
         firebaseTableManager.setNetworkAvailable(isNetworkAvailable);
         firebaseTableManager.setupFirebaseTableListener();
     }
@@ -443,7 +449,7 @@ public class MainActivity extends AppCompatActivity {
     public void onPause() {
         super.onPause();
         Log.d(TAG, "onPause: Activity paused, temporarily stopping listeners to save resources");
-        
+
         // Pause animations to save CPU and battery
         if (tableAdapter != null) {
             tableAdapter.pauseAnimations();
@@ -461,7 +467,7 @@ public class MainActivity extends AppCompatActivity {
             tableAdapter.resumeAnimations();
             Log.d(TAG, "onResume: Table animations resumed");
         }
-        
+
         // Update network status for FirebaseTableManager
         if (firebaseTableManager != null) {
             firebaseTableManager.setNetworkAvailable(isNetworkAvailable);
@@ -476,7 +482,7 @@ public class MainActivity extends AppCompatActivity {
         super.onDestroy();
         stopService(new Intent(this, TableMonitoringService.class));
         Log.d(TAG, "onDestroy: Lifecycle event. Cleaning up resources.");
-        
+
         // Clean up FirebaseTableManager
         if (firebaseTableManager != null) {
             try {
@@ -487,7 +493,7 @@ public class MainActivity extends AppCompatActivity {
             }
             firebaseTableManager = null;
         }
-        
+
         // Clean up network monitoring
         if (networkManager != null) {
             try {
@@ -498,7 +504,7 @@ public class MainActivity extends AppCompatActivity {
             }
             networkManager = null;
         }
-        
+
         // Clean up adapter and stop all animations
         if (tableAdapter != null) {
             tableAdapter.cleanup();
@@ -508,7 +514,7 @@ public class MainActivity extends AppCompatActivity {
             tableList.clear();
             tableList = null;
         }
-        
+
         Log.d(TAG, "onDestroy: All resources cleaned up");
     }
     private void updateTableUI(String tableId, String statusStr) {

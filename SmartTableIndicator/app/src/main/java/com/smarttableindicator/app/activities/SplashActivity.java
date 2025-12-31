@@ -1,7 +1,6 @@
 package com.smarttableindicator.app.activities;
 
 import android.content.Intent;
-import android.graphics.Matrix;
 import android.graphics.SurfaceTexture;
 import android.media.MediaPlayer;
 import android.net.Uri;
@@ -16,11 +15,9 @@ import com.smarttableindicator.app.R;
 public class SplashActivity extends AppCompatActivity implements TextureView.SurfaceTextureListener {
 
 
-    private static final long SPLASH_DISPLAY_LENGTH = 1500;
+    private static final long SPLASH_DISPLAY_LENGTH = 2000;
     private TextureView textureView;
     private MediaPlayer mediaPlayer;
-    private int videoWidth;
-    private int videoHeight;
     private boolean hasTransitioned = false;
 
     @Override
@@ -52,9 +49,7 @@ public class SplashActivity extends AppCompatActivity implements TextureView.Sur
             mediaPlayer.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
                 @Override
                 public void onPrepared(MediaPlayer mp) {
-                    videoWidth = mp.getVideoWidth();
-                    videoHeight = mp.getVideoHeight();
-                    updateTextureViewSize(videoWidth, videoHeight);
+                    // The buggy updateTextureViewSize() call has been removed from here.
                     mp.setLooping(false);
                     mediaPlayer.start();
 
@@ -92,7 +87,7 @@ public class SplashActivity extends AppCompatActivity implements TextureView.Sur
 
     @Override
     public void onSurfaceTextureSizeChanged(SurfaceTexture surface, int width, int height) {
-        updateTextureViewSize(videoWidth, videoHeight);
+        // The buggy updateTextureViewSize() call has been removed from here.
     }
 
     @Override
@@ -109,38 +104,14 @@ public class SplashActivity extends AppCompatActivity implements TextureView.Sur
     public void onSurfaceTextureUpdated(SurfaceTexture surface) {
     }
 
-    private void updateTextureViewSize(int videoWidth, int videoHeight) {
-        if (videoWidth == 0 || videoHeight == 0) {
-            return;
-        }
-        
-        int viewWidth = textureView.getWidth();
-        int viewHeight = textureView.getHeight();
-        
-        if (viewWidth == 0 || viewHeight == 0) {
-            return;
-        }
-        
-        float scaleX = (float) viewWidth / videoWidth;
-        float scaleY = (float) viewHeight / videoHeight;
-        float scale = Math.max(scaleX, scaleY);
-        
-        int scaledWidth = (int) (videoWidth * scale);
-        int scaledHeight = (int) (videoHeight * scale);
-        
-        Matrix matrix = new Matrix();
-        matrix.setScale(scale, scale);
-        matrix.postTranslate((viewWidth - scaledWidth) / 2f, (viewHeight - scaledHeight) / 2f);
-        
-        textureView.setTransform(matrix);
-    }
+    // The entire buggy updateTextureViewSize() method has been deleted.
 
     private void startNextActivity() {
         if (hasTransitioned) {
             return;
         }
         hasTransitioned = true;
-        
+
         Intent mainIntent = new Intent(SplashActivity.this, LoginActivity.class);
         startActivity(mainIntent);
         finish();

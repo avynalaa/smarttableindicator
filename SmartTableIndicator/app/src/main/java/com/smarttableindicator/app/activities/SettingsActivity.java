@@ -102,38 +102,7 @@ public class SettingsActivity extends AppCompatActivity {
 
             AppCompatDelegate.setDefaultNightMode(newThemeMode);
         });
-
-        // Language selector setup
-        RadioGroup radioGroupLanguage = findViewById(R.id.radioGroupLanguage);
-        RadioButton radioButtonEnglish = findViewById(R.id.radioButtonEnglish);
-        RadioButton radioButtonIndonesian = findViewById(R.id.radioButtonIndonesian);
-
-        String currentLang = LocaleManager.getLanguage(this);
-        Log.d("SettingsActivity", "Current language: " + currentLang);
-
-        if ("id".equals(currentLang)) {
-            radioButtonIndonesian.setChecked(true);
-        } else {
-            radioButtonEnglish.setChecked(true);
-        }
-
-        radioGroupLanguage.setOnCheckedChangeListener((group, checkedId) -> {
-            String newLang = (checkedId == R.id.radioButtonIndonesian) ? "id" : "en";
-            Log.d("SettingsActivity", "Language selected: " + newLang);
-
-            if (!newLang.equals(LocaleManager.getLanguage(this))) {
-                LocaleManager.setLocale(this, newLang);
-                new Handler().postDelayed(() -> {
-                    Intent intent = getBaseContext().getPackageManager()
-                        .getLaunchIntentForPackage(getBaseContext().getPackageName());
-                    intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                    startActivity(intent);
-                    android.os.Process.killProcess(android.os.Process.myPid());
-                }, 100);
-            }
-        });
     }
-
     private void testFirebaseConnection() {
         textViewFirebaseTestStatus.setText("Testing connection...");
         try {

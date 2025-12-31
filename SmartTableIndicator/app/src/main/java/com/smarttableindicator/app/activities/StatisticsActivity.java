@@ -21,6 +21,7 @@ import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
+import com.google.firebase.database.DatabaseReference;
 import com.smarttableindicator.app.R;
 import com.smarttableindicator.app.adapters.ActivityLogAdapter;
 import com.smarttableindicator.app.config.Constants;

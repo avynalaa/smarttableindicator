@@ -26,6 +26,8 @@ import java.net.DatagramSocket;
 import java.util.HashMap;
 import java.util.Map;
 
+import android.os.PowerManager;
+
 public class UdpBridgeService extends Service {
 
     public class LocalBinder extends Binder {
@@ -44,6 +46,7 @@ public class UdpBridgeService extends Service {
     private static final int NOTIFICATION_ID = 888;
     private static final String CHANNEL_ID = "udp_bridge_channel";
 
+    private PowerManager.WakeLock wakeLock;
     private DatagramSocket socket;
     private Thread listenerThread;
     private boolean isRunning = false;
@@ -51,6 +54,11 @@ public class UdpBridgeService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+
+        PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
+        wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "UdpBridge::WakeLock");
+        wakeLock.acquire();
+
         createNotificationChannel();
         startForeground(NOTIFICATION_ID, createNotification());
     }
@@ -132,20 +140,17 @@ private void startUdpListener() {
                         long firebaseEndTime = System.currentTimeMillis();
 
                         // Calculate latencies
-                        long networkLatency = receiveTime - esp32Timestamp;
                         long appProcessingLatency = firebaseEndTime - receiveTime;
-                        long totalEndToEndLatency = firebaseEndTime - esp32Timestamp;
+
+                        Map<String, Object> latencyData = new HashMap<>();
+                        latencyData.put("appLatency", appProcessingLatency);
+                        latencyData.put("timestamp", ServerValue.TIMESTAMP);
 
                         Log.d(TAG, "=== LATENCY REPORT ===");
-                        Log.d(TAG, "Network (ESP32->Phone): ~" + networkLatency + "ms");
                         Log.d(TAG, "App Processing (UDP->Firebase): " + appProcessingLatency + "ms");
-                        Log.d(TAG, "Total End-to-End: " + totalEndToEndLatency + "ms");
-
                         // Store in Firebase for analysis
-                        Map<String, Object> latencyData = new HashMap<>();
-                        latencyData.put("networkLatency", networkLatency);
+                        latencyData = new HashMap<>();
                         latencyData.put("appLatency", appProcessingLatency);
-                        latencyData.put("totalLatency", totalEndToEndLatency);
                         latencyData.put("timestamp", ServerValue.TIMESTAMP);
 
                         FirebaseDatabase.getInstance()
@@ -175,6 +180,11 @@ private void startUdpListener() {
     @Override
     public void onDestroy() {
         super.onDestroy();
+
+        if (wakeLock != null && wakeLock.isHeld()) {
+            wakeLock.release();
+        }
+
         isRunning = false;
         if (socket != null && !socket.isClosed()) {
             socket.close();
@@ -189,3 +199,4 @@ private void startUdpListener() {
         return binder;
     }
 }
+
