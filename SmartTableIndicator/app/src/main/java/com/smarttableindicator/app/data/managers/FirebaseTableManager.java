@@ -10,38 +10,45 @@ import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
-import com.smarttableindicator.app.R;
 import com.smarttableindicator.app.config.Constants;
 import com.smarttableindicator.app.core.AppError;
 import com.smarttableindicator.app.core.ErrorMapper;
+import com.smarttableindicator.app.data.sync.SyncManager;
 import com.smarttableindicator.app.models.FirebaseTableData;
-import com.smarttableindicator.app.models.TableModel;
-import com.smarttableindicator.app.services.NotificationHelper;
 import com.smarttableindicator.app.ui.UiErrorDisplayer;
 
-import java.util.Comparator;
-import java.util.List;
-import com.smarttableindicator.app.utils.TableStatusConverter;
-import com.smarttableindicator.app.utils.TableIdParser;
-import com.smarttableindicator.app.utils.LatencyLogger;
-
+/**
+ * FirebaseTableManager listens for Firebase Realtime Database updates and forwards
+ * them to the SyncManager for processing.
+ *
+ * Phase 2 Change: No longer updates UI directly via callback.
+ * Instead, calls syncManager.onFirebaseUpdate() which writes to the local Room database.
+ * The UI now observes the Room database directly through TableRepository.
+ *
+ * The SyncManager handles deduplication with UDP updates, ensuring no duplicates
+ * are written to the database even when the same update arrives from both paths.
+ */
 public class FirebaseTableManager {
     
     private static final String TAG = "FirebaseTableManager";
     
     private final Context context;
-    private final List<TableModel> tableList;
-    private final TableStatusConverter statusConverter;
-    private final TableIdParser tableIdParser;
-    private final LatencyLogger latencyLogger;
+    
+    // Phase 2: SyncManager for handling updates
+    private SyncManager syncManager;
     
     private DatabaseReference tablesDatabaseReference;
     private ChildEventListener tablesChildEventListener;
     private boolean isNetworkAvailable = false;
 
+    /**
+     * Callback interface for error and loading state notifications.
+     * Note: Table update callbacks are no longer used in Phase 2.
+     * UI now observes Room database directly.
+     */
     public interface TableUpdateCallback {
         void onTableDataChanged();
-        void onTableChanged(TableModel table, int position);
+        void onTableChanged(Object table, int position);
         void onTableRemoved(int position);
         void onError(String message);
         void onLoadingStateChanged(boolean isLoading);
@@ -49,22 +56,50 @@ public class FirebaseTableManager {
     
     private TableUpdateCallback callback;
     
-    public FirebaseTableManager(Context context, List<TableModel> tableList) {
+    /**
+     * Creates a FirebaseTableManager instance.
+     *
+     * @param context Application context
+     * @param syncManager SyncManager for handling updates
+     */
+    public FirebaseTableManager(Context context, SyncManager syncManager) {
         this.context = context;
-        this.tableList = tableList;
-        this.statusConverter = new TableStatusConverter();
-        this.tableIdParser = new TableIdParser();
-        this.latencyLogger = new LatencyLogger();
+        this.syncManager = syncManager;
     }
     
+    /**
+     * Sets the SyncManager instance.
+     * Allows for late initialization if needed.
+     *
+     * @param syncManager The SyncManager to use
+     */
+    public void setSyncManager(SyncManager syncManager) {
+        this.syncManager = syncManager;
+    }
+    
+    /**
+     * Sets the callback for error and loading state notifications.
+     * Note: In Phase 2, table update callbacks are not used.
+     *
+     * @param callback The callback implementation
+     */
     public void setCallback(TableUpdateCallback callback) {
         this.callback = callback;
     }
     
+    /**
+     * Sets the network availability status.
+     *
+     * @param isNetworkAvailable true if network is available
+     */
     public void setNetworkAvailable(boolean isNetworkAvailable) {
         this.isNetworkAvailable = isNetworkAvailable;
     }
 
+    /**
+     * Sets up the Firebase Realtime Database listener.
+     * Listens for child added, changed, and removed events on the tables path.
+     */
     public void setupFirebaseTableListener() {
         Log.d(TAG, "setupFirebaseTableListener: Initializing Firebase listener for /" + Constants.FIREBASE_TABLES_PATH);
 
@@ -95,7 +130,12 @@ public class FirebaseTableManager {
                             Log.w(TAG, "Ignoring invalid table ID: " + tableId);
                             return;
                         }
-                        handleTableAdded(dataSnapshot);
+                        handleFirebaseData(dataSnapshot, "onChildAdded");
+                        
+                        // Signal that initial data is loaded
+                        if (callback != null) {
+                            callback.onLoadingStateChanged(false);
+                        }
                     }
 
                     @Override
@@ -106,7 +146,7 @@ public class FirebaseTableManager {
                             Log.w(TAG, "Ignoring invalid table ID: " + tableId);
                             return;
                         }
-                        handleTableChanged(dataSnapshot);
+                        handleFirebaseData(dataSnapshot, "onChildChanged");
                     }
 
                     @Override
@@ -150,145 +190,74 @@ public class FirebaseTableManager {
         }
     }
 
-    private void handleTableAdded(DataSnapshot dataSnapshot) {
-        long updateStartTime = System.currentTimeMillis();
+    /**
+     * Handles Firebase data updates (both child added and child changed).
+     * Delegates to SyncManager for processing.
+     *
+     * Phase 2: No longer updates UI directly. SyncManager writes to Room database,
+     * and UI observes the database for changes.
+     *
+     * @param dataSnapshot The Firebase data snapshot
+     * @param eventType The type of event ("onChildAdded" or "onChildChanged")
+     */
+    private void handleFirebaseData(DataSnapshot dataSnapshot, String eventType) {
         String tableId = dataSnapshot.getKey();
         FirebaseTableData firebaseTable = dataSnapshot.getValue(FirebaseTableData.class);
         
         if (tableId != null && firebaseTable != null && firebaseTable.getStatus() != null) {
-            Log.i(TAG, "onChildAdded: tableId=" + tableId + ", status=" + firebaseTable.getStatus());
-            int tableNumber = tableIdParser.parseTableNumber(tableId);
-            if (tableNumber != -1) {
-                TableModel.Status newStatus = statusConverter.convert(firebaseTable.getStatus());
-                
-                boolean exists = false;
-                TableModel.Status oldStatus = null;
-                for (TableModel tm : tableList) {
-                    if (tm.getTableNumber() == tableNumber) {
-                        oldStatus = tm.getStatus();
-                        tm.setStatus(newStatus);
-                        exists = true;
-                        break;
-                    }
-                }
-                
-                if (!exists) {
-                    tableList.add(new TableModel(tableNumber, newStatus));
-                }
-                
-                tableList.sort(Comparator.comparingInt(TableModel::getTableNumber));
-
-                if (callback != null) {
-                    callback.onTableDataChanged();
-                    callback.onLoadingStateChanged(false);
-                }
-
-                if (newStatus == TableModel.Status.DIRTY) {
-                    sendTableNotification(tableNumber, tableId);
-                }
-                
-                latencyLogger.logTableUpdateLatency(updateStartTime, tableNumber, oldStatus, newStatus);
+            Log.i(TAG, eventType + ": tableId=" + tableId + ", status=" + firebaseTable.getStatus());
+            
+            // Get timestamp from Firebase data
+            long timestamp = firebaseTable.getLastUpdated();
+            if (timestamp <= 0) {
+                timestamp = System.currentTimeMillis();
+            }
+            
+            // Calculate and log end-to-end latency
+            long endToEndLatency = System.currentTimeMillis() - timestamp;
+            Log.i(TAG, "Firebase latency for " + tableId + ": " + endToEndLatency + " ms");
+            
+            // Phase 2: Delegate to SyncManager instead of updating UI directly
+            if (syncManager != null) {
+                syncManager.onFirebaseUpdate(tableId, firebaseTable.getStatus(), timestamp);
+                Log.d(TAG, "Update forwarded to SyncManager: " + tableId + " -> " + firebaseTable.getStatus());
             } else {
-                Log.e(TAG, "onChildAdded: Error parsing table number from ID: " + tableId);
-                if (callback != null) {
-                    callback.onError("Terjadi kesalahan data: Format nomor meja tidak valid.");
-                }
+                Log.e(TAG, "SyncManager is null, cannot process Firebase update for " + tableId);
             }
         } else {
-            Log.w(TAG, "onChildAdded: Received null data for tableId: " + tableId);
+            Log.w(TAG, eventType + ": Received null or incomplete data for tableId: " + tableId);
             if (callback != null) {
                 callback.onError("Data meja tidak lengkap atau tidak valid.");
             }
         }
     }
 
-    private void handleTableChanged(DataSnapshot dataSnapshot) {
-        long updateStartTime = System.currentTimeMillis();
-        String tableId = dataSnapshot.getKey();
-        FirebaseTableData firebaseTable = dataSnapshot.getValue(FirebaseTableData.class);
-        
-        if (tableId != null && firebaseTable != null && firebaseTable.getStatus() != null) {
-            Log.i(TAG, "onChildChanged: tableId=" + tableId + ", newStatus=" + firebaseTable.getStatus());
-            int tableNumber = tableIdParser.parseTableNumber(tableId);
-            if (tableNumber != -1) {
-                TableModel.Status newStatus = statusConverter.convert(firebaseTable.getStatus());
-                
-                boolean found = false;
-                TableModel.Status oldStatus = null;
-                int updatedIndex = -1;
-                
-                for (int i = 0; i < tableList.size(); i++) {
-                    if (tableList.get(i).getTableNumber() == tableNumber) {
-                        oldStatus = tableList.get(i).getStatus();
-                        tableList.get(i).setStatus(newStatus);
-                        updatedIndex = i;
-                        found = true;
-                        break;
-                    }
-                }
-
-                handleTableNotifications(tableNumber, tableId, newStatus);
-                
-                if (!found) {
-                    Log.w(TAG, "onChildChanged: Table " + tableNumber + " not found in list, adding it.");
-                    tableList.add(new TableModel(tableNumber, newStatus));
-                    tableList.sort(Comparator.comparingInt(TableModel::getTableNumber));
-                }
-
-                if (callback != null) {
-                    if (found) {
-                        callback.onTableChanged(tableList.get(updatedIndex), updatedIndex);
-                    } else {
-                        callback.onTableDataChanged();
-                    }
-                }
-                
-                latencyLogger.logTableUpdateLatency(updateStartTime, tableNumber, oldStatus, newStatus);
-
-                // Calculate and log end-to-end latency
-                long esp32Timestamp = firebaseTable.getLastUpdated();
-                if (esp32Timestamp > 0) {
-                    long endToEndLatency = System.currentTimeMillis() - esp32Timestamp;
-                    Log.i(TAG, "End-to-end latency for table " + tableNumber + ": " + endToEndLatency + " ms");
-                }
-            } else {
-                Log.e(TAG, "onChildChanged: Error parsing table number from ID: " + tableId);
-                if (callback != null) {
-                    callback.onError("Terjadi kesalahan data: Format nomor meja tidak valid.");
-                }
-            }
-        } else {
-            Log.w(TAG, "onChildChanged: Received null data for tableId: " + tableId);
-            if (callback != null) {
-                callback.onError("Data meja tidak lengkap atau tidak valid.");
-            }
-        }
-    }
-
+    /**
+     * Handles table removal from Firebase.
+     * Delegates to SyncManager for processing.
+     *
+     * @param dataSnapshot The Firebase data snapshot
+     */
     private void handleTableRemoved(DataSnapshot dataSnapshot) {
         String tableId = dataSnapshot.getKey();
         if (tableId != null) {
             Log.i(TAG, "onChildRemoved: tableId=" + tableId);
-            int tableNumber = tableIdParser.parseTableNumber(tableId);
-            if (tableNumber != -1) {
-                for (int i = 0; i < tableList.size(); i++) {
-                    if (tableList.get(i).getTableNumber() == tableNumber) {
-                        tableList.remove(i);
-                        if (callback != null) {
-                            callback.onTableRemoved(i);
-                        }
-                        break;
-                    }
-                }
+            
+            // Phase 2: Delegate to SyncManager
+            if (syncManager != null) {
+                syncManager.handleTableRemoved(tableId);
+                Log.d(TAG, "Table removal forwarded to SyncManager: " + tableId);
             } else {
-                Log.e(TAG, "onChildRemoved: Error parsing table number from ID: " + tableId);
-                if (callback != null) {
-                    callback.onError("Terjadi kesalahan data: Format nomor meja tidak valid.");
-                }
+                Log.e(TAG, "SyncManager is null, cannot process table removal for " + tableId);
             }
         }
     }
 
+    /**
+     * Handles Firebase database errors.
+     *
+     * @param databaseError The database error
+     */
     private void handleDatabaseError(DatabaseError databaseError) {
         Log.e(TAG, "Firebase ChildEventListener was cancelled.", databaseError.toException());
         AppError error = new AppError(AppError.ErrorType.FIREBASE_DATABASE, "Gagal memuat data dari server", databaseError.toException());
@@ -305,29 +274,9 @@ public class FirebaseTableManager {
         }
     }
 
-    private void handleTableNotifications(int tableNumber, String tableId, TableModel.Status newStatus) {
-        if (newStatus == TableModel.Status.DIRTY) {
-            sendTableNotification(tableNumber, tableId);
-        } else {
-            
-            android.app.NotificationManager notificationManager = 
-                (android.app.NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (notificationManager != null) {
-                notificationManager.cancel(tableNumber);
-                Log.d(TAG, "Attempted to cancel notification for tableId: " + tableId + " (Notification ID: " + tableNumber + ")");
-            } else {
-                Log.e(TAG, "Could not get NotificationManager to cancel notification for tableId: " + tableId);
-            }
-        }
-    }
-
-    private void sendTableNotification(int tableNumber, String tableId) {
-        String title = context.getString(R.string.notification_table_dirty_title);
-        String body = context.getString(R.string.notification_table_dirty_body, tableNumber);
-        NotificationHelper.sendTableNotification(context, title, body, tableId, tableNumber);
-    }
-
-
+    /**
+     * Schedules a retry of the Firebase listener setup after a delay.
+     */
     private void scheduleRetry() {
         Log.d(TAG, "Attempting to reconnect Firebase listener in 3000ms");
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
@@ -336,6 +285,10 @@ public class FirebaseTableManager {
         }, 3000);
     }
 
+    /**
+     * Cleans up Firebase resources.
+     * Should be called when the manager is no longer needed.
+     */
     public void cleanup() {
         Log.d(TAG, "cleanup: Cleaning up Firebase resources.");
         

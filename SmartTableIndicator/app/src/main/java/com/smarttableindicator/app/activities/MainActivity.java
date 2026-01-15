@@ -1,23 +1,18 @@
 package com.smarttableindicator.app.activities;
 
-import android.app.NotificationManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.UriPermission;
 import android.content.Context;
-import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
-import android.view.MenuItem;
 import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -25,36 +20,43 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
-import android.Manifest;
+
 import com.google.android.material.navigation.NavigationView;
 import com.google.firebase.messaging.FirebaseMessaging;
 
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 
 import de.hdodenhof.circleimageview.CircleImageView;
 
 import com.smarttableindicator.app.R;
+import com.smarttableindicator.app.SmartTableIndicatorApp;
 import com.smarttableindicator.app.adapters.TableAdapter;
+import com.smarttableindicator.app.adapters.TableStatusAdapter;
 import com.smarttableindicator.app.config.Constants;
-import com.smarttableindicator.app.models.TableModel;
-import com.smarttableindicator.app.services.NotificationHelper;
-import com.smarttableindicator.app.utils.network.NetworkManager;
-import com.smarttableindicator.app.utils.FirebaseErrorHandler;
+import com.smarttableindicator.app.data.local.TableEntity;
 import com.smarttableindicator.app.data.managers.FirebaseTableManager;
-import android.os.Build;
-import com.smarttableindicator.app.services.notification.TableMonitoringService;
+import com.smarttableindicator.app.data.sync.SyncManager;
+import com.smarttableindicator.app.models.TableModel;
+import com.smarttableindicator.app.repository.TableRepository;
 import com.smarttableindicator.app.services.network.UdpBridgeService;
+import com.smarttableindicator.app.services.notification.TableMonitoringService;
+import com.smarttableindicator.app.utils.network.NetworkManager;
 
+import android.os.Build;
 import android.provider.Settings;
-import android.net.Uri;
 import android.os.PowerManager;
 
-public class MainActivity extends AppCompatActivity {
+/**
+ * MainActivity displays the table status grid and handles user interactions.
+ *
+ * Phase 2 Changes:
+ * - Now observes Room database via TableRepository instead of direct Firebase callbacks
+ * - Uses TableStatusAdapter to convert TableEntity to TableModel for UI display
+ * - FirebaseTableManager still sets up Firebase listener, but delegates to SyncManager
+ * - UI updates are driven by Room database changes, ensuring single source of truth
+ */
+public class MainActivity extends AppCompatActivity implements TableRepository.TableObserver {
 
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -68,6 +70,10 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String TAG = Constants.TAG_MAIN_ACTIVITY;
 
+    // Phase 2: TableRepository for observing Room database
+    private TableRepository tableRepository;
+    
+    // FirebaseTableManager still used for setting up Firebase listener
     private FirebaseTableManager firebaseTableManager;
     private NetworkManager networkManager;
     private boolean isNetworkAvailable = false;
@@ -259,6 +265,9 @@ public class MainActivity extends AppCompatActivity {
             Log.w(TAG, "onCreate: recyclerViewTables not found, skipping table setup");
         }
 
+        // Phase 2: Initialize TableRepository and observe Room database
+        initializeTableRepository();
+        
         setupNetworkMonitoring();
         setupFirebaseTableListener();
 
@@ -387,32 +396,87 @@ public class MainActivity extends AppCompatActivity {
         Log.d(TAG, "Network monitoring setup complete. Initial status: " + isNetworkAvailable);
     }
 
+    /**
+     * Initializes the TableRepository and starts observing Room database.
+     * Phase 2: UI is now driven by Room database changes.
+     */
+    private void initializeTableRepository() {
+        try {
+            SmartTableIndicatorApp app = (SmartTableIndicatorApp) getApplication();
+            tableRepository = app.getTableRepository();
+            
+            if (tableRepository != null) {
+                // Register as observer to receive table updates
+                tableRepository.addObserver(this);
+                Log.d(TAG, "TableRepository observer registered");
+            } else {
+                Log.e(TAG, "TableRepository is null");
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error initializing TableRepository", e);
+        }
+    }
+
+    /**
+     * Callback from TableRepository when table data changes.
+     * Phase 2: This is the primary way UI receives updates.
+     *
+     * @param tables The updated list of TableEntity objects from Room database
+     */
+    @Override
+    public void onTablesChanged(List<TableEntity> tables) {
+        Log.d(TAG, "onTablesChanged: Received " + (tables != null ? tables.size() : 0) + " tables");
+        
+        if (tableList == null || tableAdapter == null) {
+            Log.w(TAG, "onTablesChanged: tableList or tableAdapter is null");
+            return;
+        }
+        
+        // Use TableStatusAdapter to update the list efficiently
+        boolean changed = TableStatusAdapter.updateTableList(tableList, tables);
+        
+        if (changed) {
+            runOnUiThread(() -> {
+                if (tableAdapter != null && !isFinishing() && !isDestroyed()) {
+                    tableAdapter.notifyDataSetChanged();
+                    Log.d(TAG, "UI updated with new table data");
+                }
+            });
+        }
+    }
+
+    /**
+     * Sets up the Firebase listener via FirebaseTableManager.
+     * Phase 2: FirebaseTableManager now delegates to SyncManager instead of updating UI directly.
+     */
     private void setupFirebaseTableListener() {
         Log.d(TAG, "setupFirebaseTableListener: Initializing FirebaseTableManager");
 
         if (firebaseTableManager == null) {
-            firebaseTableManager = new FirebaseTableManager(this, tableList);
+            // Phase 2: Pass SyncManager to FirebaseTableManager
+            SyncManager syncManager = null;
+            if (tableRepository != null) {
+                syncManager = tableRepository.getSyncManager();
+            }
+            
+            firebaseTableManager = new FirebaseTableManager(this, syncManager);
             firebaseTableManager.setCallback(new FirebaseTableManager.TableUpdateCallback() {
                 @Override
                 public void onTableDataChanged() {
-                    if (tableAdapter != null) {
-                        tableAdapter.notifyDataSetChanged();
-                    }
+                    // Phase 2: UI updates now come from Room observer, not here
+                    Log.d(TAG, "Firebase onTableDataChanged (delegated to Room observer)");
                 }
 
-
                 @Override
-                public void onTableChanged(TableModel table, int position) {
-                    if (tableAdapter != null && position >= 0 && position < tableList.size()) {
-                        tableAdapter.notifyItemChanged(position);
-                    }
+                public void onTableChanged(Object table, int position) {
+                    // Phase 2: UI updates now come from Room observer, not here
+                    Log.d(TAG, "Firebase onTableChanged (delegated to Room observer)");
                 }
 
                 @Override
                 public void onTableRemoved(int position) {
-                    if (tableAdapter != null && position >= 0 && position < tableList.size()) {
-                        tableAdapter.notifyItemChanged(position);
-                    }
+                    // Phase 2: UI updates now come from Room observer, not here
+                    Log.d(TAG, "Firebase onTableRemoved (delegated to Room observer)");
                 }
 
                 @Override
@@ -475,6 +539,11 @@ public class MainActivity extends AppCompatActivity {
                 firebaseTableManager.setupFirebaseTableListener();
             }
         }
+        
+        // Phase 2: Force refresh from Room database
+        if (tableRepository != null) {
+            tableRepository.forceRefresh();
+        }
     }
 
     @Override
@@ -482,6 +551,17 @@ public class MainActivity extends AppCompatActivity {
         super.onDestroy();
         stopService(new Intent(this, TableMonitoringService.class));
         Log.d(TAG, "onDestroy: Lifecycle event. Cleaning up resources.");
+
+        // Phase 2: Remove observer from TableRepository
+        if (tableRepository != null) {
+            try {
+                tableRepository.removeObserver(this);
+                Log.i(TAG, "onDestroy: TableRepository observer removed.");
+            } catch (Exception e) {
+                Log.e(TAG, "Error removing TableRepository observer", e);
+            }
+            tableRepository = null;
+        }
 
         // Clean up FirebaseTableManager
         if (firebaseTableManager != null) {

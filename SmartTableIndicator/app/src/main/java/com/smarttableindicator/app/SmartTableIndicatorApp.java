@@ -17,12 +17,23 @@ import com.google.firebase.installations.FirebaseInstallations;
 import com.google.firebase.messaging.FirebaseMessaging;
 
 import com.smarttableindicator.app.config.Constants;
+import com.smarttableindicator.app.data.local.AppDatabase;
+import com.smarttableindicator.app.data.sync.SyncManager;
+import com.smarttableindicator.app.repository.TableRepository;
+import com.smarttableindicator.app.services.NotificationHelper;
 import com.smarttableindicator.app.utils.LocaleManager;
 
 public class SmartTableIndicatorApp extends Application {
 
     private static final String TAG = "SmartTableApp";
     private static SmartTableIndicatorApp instance;
+
+    // Database and Repository singletons for dual-path architecture
+    private AppDatabase appDatabase;
+    private TableRepository tableRepository;
+    
+    // Phase 2: Notification listener for DIRTY status changes
+    private SyncManager.StatusChangeListener notificationListener;
 
     public static SmartTableIndicatorApp getInstance() {
         return instance;
@@ -55,7 +66,161 @@ public class SmartTableIndicatorApp extends Application {
         // Enable Firebase offline persistence
         enableOfflinePersistence();
 
+        // Initialize Room database and TableRepository for dual-path architecture
+        initializeDatabase();
+
         Log.d(TAG, "Application initialization complete");
+    }
+
+    /**
+     * Initializes the Room database and TableRepository.
+     * This sets up the local persistence layer for the dual-path architecture,
+     * where both UDP and Firebase updates flow through to a single source of truth.
+     */
+    private void initializeDatabase() {
+        try {
+            // Initialize the Room database
+            appDatabase = AppDatabase.getInstance(this);
+            Log.d(TAG, "Room database initialized");
+
+            // Initialize the TableRepository (which creates the SyncManager)
+            tableRepository = TableRepository.getInstance(this);
+            Log.d(TAG, "TableRepository initialized with SyncManager");
+            
+            // Phase 2: Set up notification listener for DIRTY status changes
+            setupNotificationListener();
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to initialize database", e);
+        }
+    }
+
+    /**
+     * Sets up the notification listener to trigger notifications when
+     * a table's status changes to DIRTY.
+     *
+     * Phase 2: This replaces the old notification logic that was tied to Firebase.
+     * Notifications are now triggered by SyncManager when status changes are detected.
+     */
+    private void setupNotificationListener() {
+        if (tableRepository == null) {
+            Log.e(TAG, "Cannot setup notification listener: TableRepository is null");
+            return;
+        }
+        
+        SyncManager syncManager = tableRepository.getSyncManager();
+        if (syncManager == null) {
+            Log.e(TAG, "Cannot setup notification listener: SyncManager is null");
+            return;
+        }
+        
+        // Create and register the notification listener
+        notificationListener = new SyncManager.StatusChangeListener() {
+            @Override
+            public void onStatusChanged(String tableId, String oldStatus, String newStatus, String source) {
+                Log.d(TAG, String.format("Status change detected: %s from %s to %s (source: %s)",
+                        tableId, oldStatus, newStatus, source));
+                
+                // Trigger notification when status changes to DIRTY
+                if ("DIRTY".equals(newStatus)) {
+                    triggerDirtyNotification(tableId);
+                } else if ("DIRTY".equals(oldStatus) && !"DIRTY".equals(newStatus)) {
+                    // Cancel notification when status changes from DIRTY to something else
+                    cancelDirtyNotification(tableId);
+                }
+            }
+        };
+        
+        syncManager.addStatusChangeListener(notificationListener);
+        Log.d(TAG, "Notification listener registered with SyncManager");
+    }
+
+    /**
+     * Triggers a notification for a table that has become DIRTY.
+     *
+     * @param tableId The table identifier (e.g., "table1")
+     */
+    private void triggerDirtyNotification(String tableId) {
+        try {
+            int tableNumber = parseTableNumber(tableId);
+            if (tableNumber == -1) {
+                Log.e(TAG, "Cannot trigger notification: Invalid tableId " + tableId);
+                return;
+            }
+            
+            String title = getString(R.string.notification_table_dirty_title);
+            String body = getString(R.string.notification_table_dirty_body, tableNumber);
+            
+            NotificationHelper.sendTableNotification(this, title, body, tableId, tableNumber);
+            Log.i(TAG, "DIRTY notification triggered for " + tableId);
+        } catch (Exception e) {
+            Log.e(TAG, "Error triggering notification for " + tableId, e);
+        }
+    }
+
+    /**
+     * Cancels a notification for a table that is no longer DIRTY.
+     *
+     * @param tableId The table identifier (e.g., "table1")
+     */
+    private void cancelDirtyNotification(String tableId) {
+        try {
+            int tableNumber = parseTableNumber(tableId);
+            if (tableNumber == -1) {
+                Log.e(TAG, "Cannot cancel notification: Invalid tableId " + tableId);
+                return;
+            }
+            
+            NotificationManager notificationManager =
+                    (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (notificationManager != null) {
+                notificationManager.cancel(tableNumber);
+                Log.d(TAG, "Notification cancelled for " + tableId);
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error cancelling notification for " + tableId, e);
+        }
+    }
+
+    /**
+     * Parses the table number from a table ID string.
+     *
+     * @param tableId The table ID (e.g., "table1")
+     * @return The table number, or -1 if parsing fails
+     */
+    private int parseTableNumber(String tableId) {
+        if (tableId == null || !tableId.startsWith("table")) {
+            return -1;
+        }
+        try {
+            return Integer.parseInt(tableId.substring(5));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    /**
+     * Gets the AppDatabase instance.
+     *
+     * @return The singleton AppDatabase instance
+     */
+    public AppDatabase getAppDatabase() {
+        if (appDatabase == null) {
+            appDatabase = AppDatabase.getInstance(this);
+        }
+        return appDatabase;
+    }
+
+    /**
+     * Gets the TableRepository instance.
+     * This is the primary way for other components to access table data.
+     *
+     * @return The singleton TableRepository instance
+     */
+    public TableRepository getTableRepository() {
+        if (tableRepository == null) {
+            tableRepository = TableRepository.getInstance(this);
+        }
+        return tableRepository;
     }
 
     private void initializeFirebase() {
@@ -203,6 +368,21 @@ public class SmartTableIndicatorApp extends Application {
     public void onTerminate() {
         super.onTerminate();
         Log.d(TAG, "Application terminating");
+
+        // Phase 2: Remove notification listener before shutdown
+        if (tableRepository != null && notificationListener != null) {
+            SyncManager syncManager = tableRepository.getSyncManager();
+            if (syncManager != null) {
+                syncManager.removeStatusChangeListener(notificationListener);
+            }
+            notificationListener = null;
+        }
+
+        // Clean up database resources
+        if (tableRepository != null) {
+            tableRepository.shutdown();
+        }
+        AppDatabase.destroyInstance();
     }
 
     @Override

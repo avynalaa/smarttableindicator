@@ -45,6 +45,12 @@ dependencies {
     implementation("androidx.navigation:navigation-ui:2.7.7")
     implementation("androidx.activity:activity:1.8.0") // Added for consistency
 
+    // Room Database (Local persistence for dual-path architecture)
+    val roomVersion = "2.6.1"
+    implementation("androidx.room:room-runtime:$roomVersion")
+    implementation("androidx.room:room-ktx:$roomVersion") // For Kotlin Flow support
+    annotationProcessor("androidx.room:room-compiler:$roomVersion")
+
     // UI Libraries
     implementation("de.hdodenhof:circleimageview:3.1.0")
 
